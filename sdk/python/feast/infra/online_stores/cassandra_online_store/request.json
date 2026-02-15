@@ -1,0 +1,1 @@
+grpcurl -plaintext -format text -d 'features { val: "ppm_feature_view:item_id_list" } entities { key: "cid" value { val { string_val: "00dd859d3e2c4752968253128c2ec358" } val { string_val: "0910d7eea67c4b089d5d2082bcd45af9" } } }' localhost:6566 feast.serving.ServingService/GetOnlineFeatures
