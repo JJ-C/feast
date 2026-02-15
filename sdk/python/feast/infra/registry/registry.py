@@ -583,6 +583,13 @@ class Registry(BaseRegistry):
                 existing_feature_view = FeatureView.from_proto(
                     existing_feature_view_proto
                 )
+                # Resolve per-feature data sources before re-serializing
+                data_sources = {}
+                for ds_proto in self.cached_registry_proto.data_sources:
+                    if ds_proto.project == project:
+                        ds = DataSource.from_proto(ds_proto)
+                        data_sources[ds.name] = ds
+                existing_feature_view.resolve_per_feature_sources(data_sources)
                 existing_feature_view.materialization_intervals.append(
                     (start_date, end_date)
                 )

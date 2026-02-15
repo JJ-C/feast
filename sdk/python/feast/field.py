@@ -12,7 +12,7 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-from typing import Dict, Optional
+from typing import TYPE_CHECKING, Dict, Optional
 
 from typeguard import typechecked
 
@@ -20,6 +20,9 @@ from feast.feature import Feature
 from feast.protos.feast.core.Feature_pb2 import FeatureSpecV2 as FieldProto
 from feast.types import FeastType, from_value_type
 from feast.value_type import ValueType
+
+if TYPE_CHECKING:
+    from feast.data_source import DataSource
 
 
 @typechecked
@@ -44,6 +47,7 @@ class Field:
     vector_index: bool
     vector_length: int
     vector_search_metric: Optional[str]
+    source: Optional["DataSource"]
 
     def __init__(
         self,
@@ -55,6 +59,7 @@ class Field:
         vector_index: bool = False,
         vector_length: int = 0,
         vector_search_metric: Optional[str] = None,
+        source: Optional["DataSource"] = None,
     ):
         """
         Creates a Field object.
@@ -66,6 +71,8 @@ class Field:
             tags (optional): User-defined metadata in dictionary form.
             vector_index (optional): If set to True the field will be indexed for vector similarity search.
             vector_search_metric (optional): The metric used for vector similarity search.
+            source (optional): A DataSource override for this feature. When set, this feature
+                will be materialized from this source instead of the FeatureView's default source.
         """
         self.name = name
         self.dtype = dtype
@@ -74,6 +81,7 @@ class Field:
         self.vector_index = vector_index
         self.vector_length = vector_length
         self.vector_search_metric = vector_search_metric
+        self.source = source
 
     def __eq__(self, other):
         if type(self) != type(other):
@@ -85,6 +93,7 @@ class Field:
             or self.description != other.description
             or self.tags != other.tags
             or self.vector_length != other.vector_length
+            or self.source_name != other.source_name
             # or self.vector_index != other.vector_index
             # or self.vector_search_metric != other.vector_search_metric
         ):
@@ -117,6 +126,7 @@ class Field:
         """Converts a Field object to its protobuf representation."""
         value_type = self.dtype.to_value_type()
         vector_search_metric = self.vector_search_metric or ""
+        source_name = self.source.name if self.source else ""
         return FieldProto(
             name=self.name,
             value_type=value_type.value,
@@ -125,12 +135,16 @@ class Field:
             vector_index=self.vector_index,
             vector_length=self.vector_length,
             vector_search_metric=vector_search_metric,
+            source_name=source_name,
         )
 
     @classmethod
     def from_proto(cls, field_proto: FieldProto):
         """
         Creates a Field object from a protobuf representation.
+
+        Note: The source DataSource is not resolved here. It is resolved
+        later by the registry/FeatureView using the source_name field.
 
         Args:
             field_proto: FieldProto protobuf object
@@ -139,7 +153,9 @@ class Field:
         vector_search_metric = getattr(field_proto, "vector_search_metric", "")
         vector_index = getattr(field_proto, "vector_index", False)
         vector_length = getattr(field_proto, "vector_length", 0)
-        return cls(
+        source_name = getattr(field_proto, "source_name", "")
+        
+        field = cls(
             name=field_proto.name,
             dtype=from_value_type(value_type=value_type),
             tags=dict(field_proto.tags),
@@ -147,7 +163,19 @@ class Field:
             vector_index=vector_index,
             vector_length=vector_length,
             vector_search_metric=vector_search_metric,
+            # source is resolved at runtime from source_name by the registry
         )
+        
+        # Store source_name for later resolution
+        if source_name:
+            field._source_name_from_proto = source_name
+        
+        return field
+
+    @property
+    def source_name(self) -> Optional[str]:
+        """Returns the name of the per-feature data source, or None."""
+        return self.source.name if self.source else None
 
     @classmethod
     def from_feature(cls, feature: Feature):

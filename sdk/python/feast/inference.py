@@ -260,15 +260,22 @@ def _infer_features_and_entities(
                     if col_name in fv.batch_source.field_mapping
                     else col_name
                 )
-                field = Field(
-                    name=feature_name,
-                    dtype=from_value_type(
-                        fv.batch_source.source_datatype_to_feast_value_type()(
-                            col_datatype
-                        )
-                    ),
+                
+                # Check if field already exists to preserve attributes like source
+                existing_field = next(
+                    (f for f in fv.features if f.name == feature_name), None
                 )
-                if field.name not in [feature.name for feature in fv.features]:
+                
+                if existing_field is None:
+                    # Create new field only if it doesn't exist
+                    field = Field(
+                        name=feature_name,
+                        dtype=from_value_type(
+                            fv.batch_source.source_datatype_to_feast_value_type()(
+                                col_datatype
+                            )
+                        ),
+                    )
                     fv.features.append(field)
 
     fv.entity_columns = entity_columns
