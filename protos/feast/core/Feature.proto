@@ -45,4 +45,9 @@ message FeatureSpecV2 {
 
     // Field indicating the vector length
     int32 vector_length = 7;
+
+    // Optional per-feature data source name. When set, this feature will be
+    // materialized from the named DataSource instead of the FeatureView's default batch_source.
+    // The name is resolved against registered DataSources at runtime.
+    string source_name = 8;
 }

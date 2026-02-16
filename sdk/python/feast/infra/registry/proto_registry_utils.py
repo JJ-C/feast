@@ -155,7 +155,17 @@ def get_feature_view(
             feature_view_proto.spec.name == name
             and feature_view_proto.spec.project == project
         ):
-            return FeatureView.from_proto(feature_view_proto)
+            fv = FeatureView.from_proto(feature_view_proto)
+            
+            # Resolve per-feature data sources
+            data_sources = {}
+            for ds_proto in registry_proto.data_sources:
+                if ds_proto.project == project:
+                    ds = DataSource.from_proto(ds_proto)
+                    data_sources[ds.name] = ds
+            fv.resolve_per_feature_sources(data_sources)
+            
+            return fv
     raise FeatureViewNotFoundException(name, project)
 
 
@@ -248,12 +258,21 @@ def list_all_feature_views(
 def list_feature_views(
     registry_proto: RegistryProto, project: str, tags: Optional[dict[str, str]]
 ) -> List[FeatureView]:
+    # Build data sources map for per-feature source resolution
+    data_sources = {}
+    for ds_proto in registry_proto.data_sources:
+        if ds_proto.project == project:
+            ds = DataSource.from_proto(ds_proto)
+            data_sources[ds.name] = ds
+    
     feature_views: List[FeatureView] = []
     for feature_view_proto in registry_proto.feature_views:
         if feature_view_proto.spec.project == project and utils.has_all_tags(
             feature_view_proto.spec.tags, tags
         ):
-            feature_views.append(FeatureView.from_proto(feature_view_proto))
+            fv = FeatureView.from_proto(feature_view_proto)
+            fv.resolve_per_feature_sources(data_sources)
+            feature_views.append(fv)
     return feature_views
 
 

@@ -7,6 +7,7 @@ from typing import Callable, List, Optional, Union
 from tqdm import tqdm
 
 from feast import BatchFeatureView, FeatureView, StreamFeatureView
+from feast.data_source import DataSource
 
 
 @dataclass
@@ -24,6 +25,7 @@ class MaterializationTask:
     tqdm_builder: Union[None, Callable[[int], tqdm]] = None
     disable_event_timestamp: bool = False
     selected_features: Optional[List[str]] = None
+    source_override: Optional[DataSource] = None
 
 
 class MaterializationJobStatus(enum.Enum):

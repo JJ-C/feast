@@ -31,7 +31,9 @@ class LocalFeatureBuilder(FeatureBuilder):
         start_time = self.task.start_time
         end_time = self.task.end_time
         column_info = self.get_column_info(view)
-        source = view.source
+        # Use source_override if set (for per-feature data sources),
+        # otherwise fall back to the view's default source.
+        source = getattr(self.task, 'source_override', None) or view.source
         node = LocalSourceReadNode("source", source, column_info, start_time, end_time)
         self.nodes.append(node)
         return node

@@ -308,6 +308,28 @@ class FeatureView(BaseFeatureView):
     def schema(self) -> List[Field]:
         return list(set(self.entity_columns + self.features))
 
+    def get_features_by_source(self) -> Dict[DataSource, List[Field]]:
+        """Groups features by their data source.
+
+        Features with a per-field source override are grouped under that source.
+        Features without an override are grouped under the FeatureView's default batch_source.
+
+        Returns:
+            A dict mapping DataSource -> list of Field objects for that source.
+        """
+        from collections import defaultdict
+
+        groups: Dict[DataSource, List[Field]] = defaultdict(list)
+        for feature in self.features:
+            source = feature.source if feature.source else self.batch_source
+            groups[source].append(feature)
+        return dict(groups)
+
+    @property
+    def has_multiple_sources(self) -> bool:
+        """Returns True if features in this view come from more than one data source."""
+        return len(self.get_features_by_source()) > 1
+
     def ensure_valid(self):
         """
         Validates the state of this feature view locally.
@@ -560,6 +582,23 @@ class FeatureView(BaseFeatureView):
 
         seen[feature_view_name] = feature_view
         return feature_view
+
+    def resolve_per_feature_sources(self, data_sources: Dict[str, DataSource]) -> None:
+        """
+        Resolves per-feature source names to actual DataSource objects.
+        
+        This is called after deserializing from proto to restore the source references
+        that were serialized as source_name strings.
+        
+        Args:
+            data_sources: A dict mapping data source names to DataSource objects.
+        """
+        for feature in self.features:
+            # Check if the proto had a source_name set
+            if hasattr(feature, '_source_name_from_proto'):
+                source_name = feature._source_name_from_proto
+                if source_name and source_name in data_sources:
+                    feature.source = data_sources[source_name]
 
     @property
     def most_recent_end_time(self) -> Optional[datetime]:

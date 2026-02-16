@@ -428,6 +428,7 @@ class PassthroughProvider(Provider):
         tqdm_builder: Callable[[int], tqdm],
         disable_event_timestamp: bool = False,
         selected_features: Optional[List[str]] = None,
+        source_override: Optional["DataSource"] = None,
     ) -> None:
         if isinstance(feature_view, OnDemandFeatureView):
             if not feature_view.write_to_online_store:
@@ -449,6 +450,7 @@ class PassthroughProvider(Provider):
             tqdm_builder=tqdm_builder,
             disable_event_timestamp=disable_event_timestamp,
             selected_features=selected_features,
+            source_override=source_override,
         )
         jobs = self.batch_engine.materialize(registry, task)
         assert len(jobs) == 1

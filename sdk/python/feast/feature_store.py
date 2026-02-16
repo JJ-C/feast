@@ -1638,17 +1638,55 @@ class FeatureStore:
             start_date = utils.make_tzaware(start_date)
             end_date = utils.make_tzaware(end_date)
 
-            provider.materialize_single_feature_view(
-                config=self.config,
-                feature_view=feature_view,
-                start_date=start_date,
-                end_date=end_date,
-                registry=self._registry,
-                project=self.project,
-                tqdm_builder=tqdm_builder,
-                disable_event_timestamp=disable_event_timestamp,
-                selected_features=fv_selected_features,
-            )
+            # Group features by source to handle per-feature data sources.
+            # If all features use the default source, there will be one group.
+            if feature_view.has_multiple_sources:
+                source_groups = feature_view.get_features_by_source()
+
+                for source, source_features in source_groups.items():
+                    group_feature_names = [f.name for f in source_features]
+
+                    # Apply selected_features filter within this source group
+                    if fv_selected_features:
+                        group_selected = [
+                            f for f in fv_selected_features if f in group_feature_names
+                        ]
+                        if not group_selected:
+                            continue
+                    else:
+                        group_selected = group_feature_names
+
+                    # Determine if we need a source override
+                    source_override = None
+                    if source != feature_view.batch_source:
+                        source_override = source
+                        print(f"  Source override: {source.name} -> {', '.join(group_selected)}")
+
+                    provider.materialize_single_feature_view(
+                        config=self.config,
+                        feature_view=feature_view,
+                        start_date=start_date,
+                        end_date=end_date,
+                        registry=self._registry,
+                        project=self.project,
+                        tqdm_builder=tqdm_builder,
+                        disable_event_timestamp=disable_event_timestamp,
+                        selected_features=group_selected,
+                        source_override=source_override,
+                    )
+            else:
+                # Single source — preserve backward-compatible behavior
+                provider.materialize_single_feature_view(
+                    config=self.config,
+                    feature_view=feature_view,
+                    start_date=start_date,
+                    end_date=end_date,
+                    registry=self._registry,
+                    project=self.project,
+                    tqdm_builder=tqdm_builder,
+                    disable_event_timestamp=disable_event_timestamp,
+                    selected_features=fv_selected_features,
+                )
 
             self._registry.apply_materialization(
                 feature_view,
